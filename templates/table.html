@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="workspace">
+    <aside class="sidebar">
+      <input id="tableSearch" class="table-search" placeholder="Search tables...">
+      <p class="section-label">Tables <span>({{ tables|length }})</span></p>
+      <nav id="tableList">
+        {% for name in tables %}
+          <a class="table-link {% if name == table %}active{% endif %}" href="{{ url_for('table_view', table=name) }}">
+            <svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM5 9h14M10 4v16"/></svg>
+            {{ name }}
+          </a>
+        {% endfor %}
+      </nav>
+    </aside>
+
+    <main class="data-area">
+      <div class="data-toolbar">
+        <span>{{ table }}</span>
+        <span class="record-count">Records: {{ rows|length }}</span>
+        <button class="add-row" onclick="document.getElementById('new-row').showModal()">Add row</button>
+        <input id="recordSearch" placeholder="Search {{ rows|length }} records...">
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="number-col"></th>
+              {% for col in columns %}
+                <th>
+                  {{ col }}
+                  <input class="column-filter" placeholder="Search column...">
+                </th>
+              {% endfor %}
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td class="number-col">{{ loop.index }}</td>
+                {% for col in columns %}
+                  <td>
+                    <input name="value_{{ loop.index0 }}" value="{{ row[col] if row[col] is not none else '' }}" form="row-{{ row['_sqle_rowid'] }}">
+                  </td>
+                {% endfor %}
+                <td class="actions">
+                  <form id="row-{{ row['_sqle_rowid'] }}" method="post" action="{{ url_for('update_row', table=table, rowid=row['_sqle_rowid']) }}">
+                    <button title="Save">Save</button>
+                    <button class="delete" formaction="{{ url_for('delete_row', table=table, rowid=row['_sqle_rowid']) }}" onclick="return confirm('Delete this row?')" title="Delete">×</button>
+                  </form>
+                </td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="{{ columns|length + 2 }}" class="no-data">No records in this table.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="new-row">
+    <form method="dialog" class="dialog-close"><button>×</button></form>
+    <h2>Add row</h2>
+    <form method="post" class="add-form">
+      {% for col in columns %}
+        <label>{{ col }}<input name="value_{{ loop.index0 }}"></label>
+      {% endfor %}
+      <button>Add row</button>
+    </form>
+  </dialog>
+
+  <script>
+    const tableSearch = document.getElementById('tableSearch');
+    const recordSearch = document.getElementById('recordSearch');
+    const columnFilters = [...document.querySelectorAll('.column-filter')];
+    const dataRows = [...document.querySelectorAll('tbody tr')];
+
+    tableSearch.oninput = () => {
+      document.querySelectorAll('#tableList a').forEach((link) => {
+        link.hidden = !link.textContent.toLowerCase().includes(tableSearch.value.toLowerCase());
+      });
+    };
+
+    function filterRows() {
+      const query = recordSearch.value.toLowerCase();
+      dataRows.forEach((row) => {
+        const values = [...row.querySelectorAll('td input')].map((input) => input.value.toLowerCase());
+        const matchesAll = columnFilters.every((filter, index) => {
+          return !filter.value || values[index]?.includes(filter.value.toLowerCase());
+        });
+        row.hidden = !(values.join(' ').includes(query) && matchesAll);
+      });
+    }
+
+    recordSearch.oninput = filterRows;
+    columnFilters.forEach((filter) => { filter.oninput = filterRows; });
+  </script>
+{% endblock %}
